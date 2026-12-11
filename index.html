@@ -889,7 +889,7 @@ body{
   border-radius:9px;padding:6px 11px;font-weight:800;font-size:13px}
 
 /* ---------- 3D 탁자 ---------- */
-#stage3d{height:min(62vh,560px);min-height:340px;margin:0 auto 10px;max-width:1280px;padding:0 12px}
+#stage3d{height:min(56vh,560px);min-height:340px;margin:0 auto 10px;max-width:1280px;padding:0 12px}
 #stage3d canvas{box-shadow:0 10px 34px rgba(0,0,0,.5)}
 .viewbar{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 .viewhint{font-size:12px;color:var(--muted);font-weight:700}
@@ -2107,10 +2107,16 @@ function marble(color, r) {
 function textSprite(text, scale, color, bg) {
   var c = document.createElement("canvas"); c.width = 512; c.height = 128;
   var x = c.getContext("2d");
-  x.font = "900 52px 'Noto Sans KR',sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+  x.textAlign = "center"; x.textBaseline = "middle";
+  /* 글자가 캔버스를 가득 채우도록 자동 확대 — 짧은 라벨도 크게 보인다 */
+  x.font = "900 52px 'Noto Sans KR',sans-serif";
+  var baseW = Math.max(1, x.measureText(text).width);
+  var fontSize = Math.min(104, Math.max(40, 52 * 452 / baseW));
+  x.font = "900 " + fontSize + "px 'Noto Sans KR',sans-serif";
   x.fillStyle = bg || "rgba(10,18,30,0.72)";
-  var w = Math.min(500, x.measureText(text).width + 44);
-  x.beginPath(); x.roundRect(256 - w / 2, 22, w, 84, 20); x.fill();
+  var w = Math.min(500, x.measureText(text).width + 40);
+  var pillH = Math.min(118, fontSize * 1.28 + 12);
+  x.beginPath(); x.roundRect(256 - w / 2, 64 - pillH / 2, w, pillH, Math.min(22, pillH / 2)); x.fill();
   x.fillStyle = color || "#eef4fb"; x.fillText(text, 256, 66);
   var tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
@@ -2604,24 +2610,31 @@ function sync3D(G, h) {
       var cx = stripL + cellW * (ci + 0.5);
       var panel = box(cellW - 0.1, 0.14, cellD, 0xd9dde2, cx, 0.38, stripZ, 0.92);
       bg.add(panel);
-      var lab = textSprite(cell.label, Math.min(2.0, cellW * 1.02), "#2a3444", "rgba(217,221,226,0.0)");
-      lab.position.set(cx, 0.82, stripZ - (cell.type === "upgrade" && st ? 0.24 : 0));
+      var lab = textSprite(cell.label, Math.min(2.35, cellW * 1.14), "#2a3444", "rgba(217,221,226,0.0)");
+      lab.position.set(cx, 0.82, stripZ - (cell.type === "upgrade" && st ? 0.3 : 0));
       bg.add(lab);
       if (cell.type === "upgrade" && st) {
         var lim = textSprite("저장" + st.storage + "·보관" + st.file + "·연구" + st.research,
-          Math.min(1.9, cellW * 0.98), "#7a5510", "rgba(217,221,226,0.0)");
-        lim.position.set(cx, 0.8, stripZ + 0.34); bg.add(lim);
+          Math.min(2.25, cellW * 1.1), "#7a5510", "rgba(217,221,226,0.0)");
+        lim.position.set(cx, 0.8, stripZ + 0.37); bg.add(lim);
       }
     });
 
-    /* 보관 카드: 보관함 구획에 부채꼴로 */
+    /* 보관 카드: 보관함 구획 크기로 키우고, 부채꼴 간격·회전에 상한을 둬
+       장수가 늘어도 구획 밖으로 삐져나오지 않게 한다 */
     var arch = p.archive || [];
+    var archCw = Math.min(archW * 0.82, (def.d - 1.7) / 0.89), archCh = archCw * 0.89;
+    var fanStep = arch.length > 1 ? Math.min(0.22, 0.5 / (arch.length - 1)) : 0;
+    var rotMax = arch.length > 1 ? fanStep * (arch.length - 1) / 2 : 0;
+    var effHalfW = (archCw * Math.cos(rotMax) + archCh * Math.sin(rotMax)) / 2;
+    var fanGap = arch.length > 1
+      ? Math.max(0, Math.min(mine ? 0.62 : 0.5, (archW - 0.16 - effHalfW * 2) / (arch.length - 1)))
+      : 0;
     arch.forEach(function (card, ai) {
-      var cw = mine ? 1.95 : 1.55, ch = cw * 0.89;
-      var cm = cardMesh(card, cw, ch);
+      var cm = cardMesh(card, archCw, archCh);
       var spread = arch.length > 1 ? (ai - (arch.length - 1) / 2) : 0;
-      cm.position.set(archX + spread * (mine ? 0.62 : 0.5), 0.46 + ai * 0.05, 0.62);
-      cm.rotation.y = -spread * 0.22;
+      cm.position.set(archX + spread * fanGap, 0.46 + ai * 0.05, 0.55);
+      cm.rotation.y = -spread * fanStep;
       if (mine) { cm.userData.tap = { act: "archiveCard", idx: ai }; pickables.push(cm); }
       bg.add(cm);
     });
@@ -2678,19 +2691,28 @@ function displayPos3D(lv, idx) { return (DISPLAY_POS[lv] || [])[idx] || [0, 0]; 
 function deckPos3D(lv) { return DECK_POS[lv] || [0, 0]; }
 function rowPos3D(idx) { return [ROW_X0 + idx * ROW_STEP, DISP_Z]; }
 
+/* 시점별 필요 가로폭(halfW)·세로폭(halfD, z 방향)을 캔버스 비율과 함께 계산해
+   최상단 Lv3 행까지 여백을 두고 다 보이게 카메라 거리를 정한다 */
 var VIEWS = {
-  all: { x: 0, z: 0.6, r: 37 },
-  display: { x: -2.4, z: -1.0, r: 23 },
-  mine: { x: -0.5, z: 8.2, r: 19 },
-  dispenser: { x: -9.6, z: -8.0, r: 20 },
+  all: { x: 0, z: 0.6, r: 37, halfW: 16.8, halfD: 12.2 },
+  display: { x: -2.4, z: -1.0, r: 23, halfW: 9.8, halfD: 6.4 },
+  mine: { x: -0.5, z: 8.2, r: 19, halfW: 10.5, halfD: 3.6 },
+  dispenser: { x: -9.6, z: -8.0, r: 20, halfW: 9.0, halfD: 4.2 },
 };
+var curView = "all", manualZoom = false;
 function goView3D(name) {
   var v = VIEWS[name]; if (!v) return;
-  camGoal = { x: v.x, z: v.z, r: fitRadius(v.r) };
+  curView = name; manualZoom = false;
+  camGoal = { x: v.x, z: v.z, r: fitRadius(v) };
 }
-function fitRadius(r) {
-  var a = window.innerWidth / Math.max(1, window.innerHeight);
-  return a < 0.62 ? r * 1.62 : a < 0.9 ? r * 1.3 : r;
+function fitRadius(v) {
+  var cw = container && container.clientWidth ? container.clientWidth : window.innerWidth;
+  var ch = container && container.clientHeight ? container.clientHeight : window.innerHeight;
+  var aspect = cw / Math.max(1, ch);
+  var tanV = Math.tan(46 * Math.PI / 360); /* 세로 FOV 46°의 절반 */
+  var needW = v.halfW / (tanV * aspect); /* 가로폭이 다 들어가는 거리 */
+  var needD = v.halfD * Math.cos(PHI) / tanV; /* z 방향 깊이가 다 들어가는 거리 */
+  return Math.max(v.r, needW, needD) * 1.08; /* 여백 8% */
 }
 
 function init3D(el, onTap) {
@@ -2717,7 +2739,7 @@ function init3D(el, onTap) {
   var fill = new THREE.DirectionalLight(0xbcd2f0, 0.55);
   fill.position.set(-14, 18, -10); scene.add(fill);
   scene.add(buildStatic());
-  camGoal.r = fitRadius(37); camCur.r = camGoal.r + 8;
+  camGoal.r = fitRadius(VIEWS.all); camCur.r = camGoal.r + 8;
 
   var pointers = new Map(), downAt = 0, downPos = null, moved = 0, pinchD = 0;
   var dom = renderer.domElement;
@@ -2738,7 +2760,7 @@ function init3D(el, onTap) {
     if (pointers.size === 2) {
       var ps = [...pointers.values()];
       var d = Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y);
-      if (pinchD > 0) camGoal.r = clamp(camGoal.r * (pinchD / d), 13, 72);
+      if (pinchD > 0) { camGoal.r = clamp(camGoal.r * (pinchD / d), 13, 72); manualZoom = true; }
       pinchD = d; moved += Math.abs(dx) + Math.abs(dy);
       camGoal.x = clamp(camGoal.x - dx * 0.02, -16, 16);
       camGoal.z = clamp(camGoal.z - dy * 0.02, -13, 13);
@@ -2758,7 +2780,7 @@ function init3D(el, onTap) {
   dom.addEventListener("pointercancel", function (e) { pointers.delete(e.pointerId); });
   dom.addEventListener("wheel", function (e) {
     e.preventDefault();
-    camGoal.r = clamp(camGoal.r * (e.deltaY > 0 ? 1.09 : 0.92), 13, 72);
+    camGoal.r = clamp(camGoal.r * (e.deltaY > 0 ? 1.09 : 0.92), 13, 72); manualZoom = true;
   }, { passive: false });
 
   resize();
@@ -2805,6 +2827,7 @@ function resize() {
   var w = container.clientWidth || 360, h = container.clientHeight || 420;
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (!manualZoom && VIEWS[curView]) camGoal.r = fitRadius(VIEWS[curView]);
 }
 function handleTap(cx, cy) {
   if (!renderer || !onTapCb) return;
@@ -3765,7 +3788,7 @@ function rulesHTML(){
   '<li>기즈모 점수 + 승리점 토큰 + 추가 점수 효과가 가장 높은 사람이 승리합니다. 동점이면 기즈모 수, 남은 에너지 순으로 가립니다.</li></ul>'+
   '<h4>조작</h4><ul><li>구슬을 누르면 획득, 카드를 누르면 보관/제작 선택, 덱을 누르면 연구합니다. 상대 패널을 누르면 그 사람의 보드판을 볼 수 있습니다.</li>'+
   '<li>내 보드가 화면 밖에 있을 때는 하단에 축소 요약판이 떠서 보유 에너지·보관함·종류별 기즈모 수·점수를 바로 확인할 수 있습니다. 요약판의 보관 카드를 눌러 제작할 수도 있습니다. 내 보드가 다시 보이면 요약판은 사라집니다.</li>'+
-  '<li>획득한 구슬과 보관·제작한 카드는 실제로 날아가 제자리에 앉고, 빈자리는 새 구슬·카드가 채웁니다. AI가 고른 구슬·카드는 출발 자리에서 강조되고, 모든 행동 알림은 하단 안내판 하나로만 표시되며, 애니메이션이 끝난 뒤에야 다음 행동으로 넘어가니 한 행동씩 눈으로 따라갈 수 있습니다. 상단에서 소리와 연출 속도를 조절할 수 있습니다.</li>'+
+  '<li>획득한 구슬과 보관·제작한 카드는 실제로 날아가 제자리에 앉고, 빈자리는 새 구슬·카드가 채웁니다. AI가 고른 구슬·카드는 출발 자리에서 강조되고, 모든 행동 알림은 하단 안내판에 한 번만 표시되며, 애니메이션이 끝난 뒤에야 다음 행동으로 넘어가니 한 행동씩 눈으로 따라갈 수 있습니다. 상단에서 소리와 연출 속도를 조절할 수 있습니다.</li>'+
   '<li>내 보드는 보드판 그대로입니다: 위쪽 진행 트랙(기즈모 16개·Lv3 4개), 에너지 저장소 홈, 보관 슬롯, 종류별 레인에 놓인 기즈모 타일. 타일을 누르면 카드를 크게 볼 수 있고, 빛나는 타일은 눌러서 바로 발동합니다.</li></ul>';
 }
 function renderHelp(){
