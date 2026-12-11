@@ -44,6 +44,9 @@ npm start            # node server/server.mjs → http://localhost:3000
 
 ## 배포 모드
 
+
+> 참고: GitHub Pages용 루트 `index.html`(단일 파일)은 업로드 크기 제한 때문에 Blender 테이블 모델(`gizmos-table.glb`, 1.4MB)은 인라인하지 않았습니다. 해당 파일에서는 절차적 폴백 탁자가 그려집니다. Blender 모델까지 포함한 전체 모습은 `bun run build`로 로컬 재빌드하거나 `src/assets-data.json`에서 에셋을 복원하면 볼 수 있습니다.
+
 ### A. GitHub Pages 모드 (P2P, 서버 없음)
 
 `dist/` 내용을 Pages 루트에 올리거나, `deploy/index.html` 하나만 올린다.
