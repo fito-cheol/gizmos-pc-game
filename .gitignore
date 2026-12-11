@@ -1,0 +1,8 @@
+node_modules/
+dist/
+src/assets/*.jpg
+src/assets/*.jpeg
+src/assets/*.png
+src/assets/*.webp
+src/assets/*.glb
+.DS_Store
