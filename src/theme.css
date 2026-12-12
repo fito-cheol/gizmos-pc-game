@@ -6,6 +6,7 @@
   --red-d:#a51f26; --yellow-d:#a87b04; --blue-d:#1d55a3; --black-d:#141a26; --generic-d:#5d6d82;
   --paper:#f4efdd; --bar:#aeb4bc; --bar-d:#7d848e;
   --good:#43d17c; --bad:#ff7a7a; --radius:14px;
+  --top-safe:76px; /* 공개 링크 상단 제목 바(약 66px)에 가려지지 않는 안전 여백 */
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
@@ -461,6 +462,7 @@ button.mb-card:hover{transform:translateY(-1px)}
 .overlay{
   position:fixed;inset:0;background:rgba(5,10,18,.86);
   display:flex;align-items:center;justify-content:center;padding:16px;z-index:50;
+  padding-top:calc(var(--top-safe,76px) + 16px);
   padding-bottom:max(16px,env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
 }
 .sheet{
@@ -839,7 +841,7 @@ body{
 .start-marbles .marble{width:36px;height:36px}
 /* ---------- 멀티플레이 로비 ---------- */
 #game-root{max-width:1280px;margin:0 auto;padding:10px 12px 28px}
-.lobby-wrap{max-width:640px;margin:0 auto;padding:6px 12px 40px}
+.lobby-wrap{max-width:640px;margin:0 auto;padding:calc(var(--top-safe,76px) + 6px) 12px 40px}
 .lobby-sheet{margin-top:6px}
 .lobby-sheet .optlabel,.lobby-sheet .field-label{margin:12px 0 6px}
 .lobby-sheet .bigbtn{margin-top:16px}
@@ -913,10 +915,10 @@ body{
    (플레이어 카드·내 보드·로그)은 메뉴 시트로 옮기고, 상시 표시는
    탁자 위 얇은 HUD(플레이어 칩·시점 버튼·안내판)만 남긴다. */
 body.in-game{overflow:hidden}
-#stage3d{position:fixed;inset:0;height:100dvh;min-height:0;margin:0;max-width:none;padding:0;z-index:1}
+#stage3d{position:fixed;left:0;right:0;bottom:0;top:var(--top-safe,76px);height:calc(100dvh - var(--top-safe,76px));min-height:0;margin:0;max-width:none;padding:0;z-index:1}
 #stage3d canvas{box-shadow:none;border-radius:0!important}
 .stage-msg{inset:0;border-radius:0}
-#game-root{position:fixed;inset:0;max-width:none;margin:0;padding:0;z-index:2;pointer-events:none}
+#game-root{position:fixed;left:0;right:0;bottom:0;top:var(--top-safe,76px);max-width:none;margin:0;padding:0;z-index:2;pointer-events:none}
 #game-root .overlay{pointer-events:auto}
 .hud{position:absolute;inset:0;pointer-events:none}
 .hud button{pointer-events:auto}
@@ -970,7 +972,14 @@ body.in-game{overflow:hidden}
    탁자가 화면 전체를 채운 채 바로 보인다. 실제 가로 뷰포트에서는 이
    규칙이 꺼지고 평소대로 그린다. */
 @media (orientation:portrait) and (max-width:900px) and (pointer:coarse){
-  #stage3d:not(.stage-failed),#game-root:not(.no3d),body.in-game .fx-layer{
+  /* 돌아간 축 기준: 화면 상단은 요소의 왼쪽이라, 너비를 76px 줄이고
+     중심을 화면 아래로 38px 내려 상단 76px를 비운다. 애니메이션 층은
+     화면 기준 좌표 계산을 유지하려고 전체 화면에 그대로 둔다. */
+  #stage3d:not(.stage-failed),#game-root:not(.no3d){
+    inset:auto;left:50%;top:calc(50% + var(--top-safe,76px) / 2);
+    width:calc(100dvh - var(--top-safe,76px));height:100dvw;
+    transform:translate(-50%,-50%) rotate(90deg)}
+  body.in-game .fx-layer{
     inset:auto;left:50%;top:50%;width:100dvh;height:100dvw;
     transform:translate(-50%,-50%) rotate(90deg)}
   /* 돌린 화면에서는 vw/dvh가 레이아웃 축과 반대라 %·dvw로 다시 잡는다 */
@@ -995,7 +1004,7 @@ body.in-game{overflow:hidden}
     max-width:80dvh}
 }
 /* 3D 실패 폴백: 예전처럼 스크롤하는 2D 화면으로 되돌린다 */
-#game-root.no3d{position:static;pointer-events:auto;max-width:1280px;margin:0 auto;padding:10px 12px 28px}
+#game-root.no3d{position:static;pointer-events:auto;max-width:1280px;margin:0 auto;padding:calc(var(--top-safe,76px) + 10px) 12px 28px}
 #game-root.no3d .hud{position:static}
 #game-root.no3d .hud-topleft,#game-root.no3d .hud-topright,#game-root.no3d .hud-bottom{
   position:static;transform:none;width:auto;max-width:none;margin-bottom:10px}
@@ -1005,7 +1014,7 @@ body.in-game{overflow:hidden}
 #stage3d.stage-failed{position:static;height:auto}
 /* 가로 폰(낮은 높이): 시작/대기 화면과 시트를 한 화면에 맞게 압축 */
 @media (orientation:landscape) and (max-height:520px){
-  .lobby-wrap{max-width:880px;padding:4px 10px 16px}
+  .lobby-wrap{max-width:880px;padding:calc(var(--top-safe,76px) + 4px) 10px 16px}
   .sheet{padding:16px 18px;max-height:94dvh}
   .start-hero{margin:-16px -18px 8px}
   .start-hero img{height:82px}
@@ -1023,7 +1032,7 @@ body.in-game{overflow:hidden}
   .hud-bottom .prompt:has(.gtilegrid) .psub{display:block}
 }
 /* 접속 끊긴 참가자 AI 대체 바: 전체화면 탁자 위에 띄운다 */
-.convert-bar{position:fixed;top:max(52px,calc(env(safe-area-inset-top,0px) + 52px));left:50%;
+.convert-bar{position:fixed;top:calc(var(--top-safe,76px) + max(52px,calc(env(safe-area-inset-top,0px) + 52px)));left:50%;
   transform:translateX(-50%);z-index:55;width:max-content;max-width:94vw;margin:0;
   background:rgba(42,32,10,.94)}
 

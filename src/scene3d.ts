@@ -822,11 +822,11 @@ export function init3D(el, onTap, cbs) {
       var d = Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y);
       if (pinchD > 0) { camGoal.r = clamp(camGoal.r * (pinchD / d), 13, 72); manualZoom = true; }
       pinchD = d; moved += Math.abs(dx) + Math.abs(dy);
-      camGoal.x = clamp(camGoal.x - dx * 0.02, -16, 16);
-      camGoal.z = clamp(camGoal.z - dy * 0.02, -13, 13);
+      camGoal.x = clamp(camGoal.x - dx * 0.06, -16, 16);
+      camGoal.z = clamp(camGoal.z - dy * 0.06, -13, 13);
     } else if (pointers.size === 1) {
       moved += Math.abs(dx) + Math.abs(dy);
-      var s = camGoal.r / 900;
+      var s = camGoal.r / 300;
       camGoal.x = clamp(camGoal.x - dx * s, -16, 16); /* 고정 뷰 상하좌우 이동 */
       camGoal.z = clamp(camGoal.z - dy * s * 1.25, -13, 13);
     }
